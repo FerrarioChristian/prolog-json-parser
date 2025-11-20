@@ -1,55 +1,93 @@
-# Prolog JSON Parser
+# SWI-Prolog JSON Parser & Serializer
 
-Custom, dependency-free JSON parser and serializer developed in SWI-Prolog.
+A dependency-free JSON parser, serializer, and querying engine implemented from scratch in **SWI-Prolog**. The project demonstrates the application of logic programming paradigms to text parsing, leveraging Prolog's declarative term unification, the univ operator (`=..`), and recursive clause resolution.
 
-This project explores the application of logic programming paradigms to data parsing and serialization. By leveraging Prolog's powerful term unification, the univ operator (`=..`), and recursive clause resolution, it transforms flat JSON strings into structured, traversable Prolog terms without relying on external libraries.
+Developed for the **Programming Languages course** (*Linguaggi di Programmazione*) at the **University of Milano-Bicocca**.
 
-## Key Features
+---
 
-- **Logical Parsing:** Converts JSON objects (`{...}`) and arrays (`[...]`) into compound Prolog terms (`jsonobj/1` and `jsonarray/1`).
-- **Data Access:** Query nested JSON structures dynamically using field names or array indices via logical backtracking.
-- **File I/O:** Built-in predicates to read JSON from files directly into memory or serialize Prolog terms back into formatted JSON files.
-- **Pure Logic Implementation:** Utilizes pattern matching and recursion instead of imperative control flows.
+## Architectural Overview & Term Structure
 
-## Core Predicates
+The parser leverages Prolog's internal term-parsing engine (`term_string/2`) and decomposes expressions using the univ operator (`=..`). Unparsed token sequences (such as commas for lists and colons for key-value pairs) are transformed into structured Prolog compound terms:
 
-The implementation is driven by a set of highly recursive predicates that evaluate and construct the JSON AST.
+```mermaid
+flowchart TD
+    STR["Raw JSON String / File"] --> TERM["Prolog Term Representation<br/>(via term_string/2)"]
+    TERM --> UNIV["Structural Unification (=..)<br/>(Unpack ',' and ':' Operators)"]
+    UNIV --> EVAL{"Structural Root Tag"}
+    EVAL -- Object --> PROLOG_OBJ["jsonobj([('key', Value), ...])"]
+    EVAL -- Array --> PROLOG_ARR["jsonarray([Elem1, Elem2, ...])"]
+    
+    PROLOG_OBJ & PROLOG_ARR --> ACCESS["jsonaccess/3<br/>(Recursive Unification Query)"]
+    PROLOG_OBJ & PROLOG_ARR --> DUMP["jsondump/2<br/>(Serialize Back to File)"]
+```
 
-### Ingestion & Serialization
-- `jsonparse/2`: The primary entry point. It accepts a JSON string (or atom) and parses it. It first maps the string to standard Prolog terms using `term_string/2` and then recursively transforms those terms into the custom `jsonobj/1` and `jsonarray/1` structures.
-- `jsonread/2`: Opens a file, reads its contents into a string, and evaluates it using `jsonparse/2`.
-- `jsondump/2`: The serializer. It takes a parsed `jsonobj` or `jsonarray`, recursively converts the AST back into character codes (using predicates like `encloseinparens/3` and `elements/3`), and writes the resulting JSON string to a file.
+### Internal Compound Terms:
+- **JSON Object:** Evaluated as a compound term wrapping a list of key-value pairs:
+  ```prolog
+  jsonobj([("name", "Christian"), ("age", 24)])
+  ```
+- **JSON Array:** Evaluated as a compound term wrapping a list of elements:
+  ```prolog
+  jsonarray(["developer", "analyst", 42])
+  ```
 
-### Data Access
-- `jsonaccess/3`: A flexible querying predicate. You can pass a parsed JSON structure and a list of fields (keys for objects, indices for arrays). Through unification and recursive traversal (`accessvalue/3` and `nth0/3`), it resolves and unifies the `Result` variable with the requested nested value.
+---
 
-### Internal Logic
-- `jsonobj/2` & `jsonarray/2`: These predicates handle the recursive decomposition of Prolog term structures. They utilize the univ operator (`=..`) to unpack terms (like `,` for lists of members or `:` for key-value pairs) and recursively parse inner values.
-- `member/2`: Identifies and extracts key-value pairs (separated by `:`) ensuring keys are strings and deferring value parsing based on their type.
+## Predicate Reference
+
+| Predicate | Arity | Description |
+|---|---|---|
+| `jsonparse/2` | `jsonparse(+JSONString, -ParsedTerm)` | Ingests a JSON string or atom and unifies `ParsedTerm` with the evaluated AST |
+| `jsonread/2` | `jsonread(+FileName, -ParsedTerm)` | Reads file contents from disk and evaluates the resulting JSON structure |
+| `jsondump/2` | `jsondump(+ParsedTerm, +FileName)` | Recursively serializes a `jsonobj` or `jsonarray` back into formatted JSON on disk |
+| `jsonaccess/3` | `jsonaccess(+JSONTerm, +PathOrField, -Result)` | Unifies `Result` with the value found at the specified field key or array index |
+
+---
 
 ## Getting Started
 
 ### Prerequisites
-You need a Prolog environment installed, such as [SWI-Prolog](https://www.swi-prolog.org/).
+- **[SWI-Prolog](https://www.swi-prolog.org/)** (v8.0 or higher recommended).
 
-### Running the Parser
+### Running in SWI-Prolog REPL
 
-1. Clone the repository and navigate to the directory:
+1. **Clone the repository:**
    ```bash
-   git clone <your-repository-url>
+   git clone https://github.com/FerrarioChristian/prolog-json-parser.git
    cd prolog-json-parser
    ```
 
-2. Launch the SWI-Prolog interpreter with the source file:
+2. **Launch SWI-Prolog with the source file:**
    ```bash
    swipl -s jsonparse.pl
    ```
 
-3. Query the parser directly in the REPL:
+3. **Parse a JSON String:**
    ```prolog
-   ?- jsonparse("{\"name\": \"John\", \"age\": 30}", Parsed).
+   ?- jsonparse("{\"title\": \"Engineer\", \"level\": 5, \"skills\": [\"Go\", \"Rust\", \"Prolog\"]}", Result).
+   % Result = jsonobj([("title", "Engineer"), ("level", 5), ("skills", jsonarray(["Go", "Rust", "Prolog"]))]).
    ```
-   *Expected Output:*
+
+4. **Query Nested Attributes with `jsonaccess/3`:**
    ```prolog
-   Parsed = jsonobj([("name", "John"), ("age", 30)]).
+   ?- jsonparse("{\"user\": {\"name\": \"Christian\", \"id\": 886230}}", Data),
+      jsonaccess(Data, ["user", "name"], Value).
+   % Value = "Christian".
    ```
+
+5. **Serialize to File:**
+   ```prolog
+   ?- Data = jsonobj([("status", "success"), ("code", 200)]),
+      jsondump(Data, "output.json").
+   % Successfully writes valid JSON formatting to output.json
+   ```
+
+---
+
+## Status & Disclaimer
+
+> [!NOTE]
+> **Academic Project — Completed & Archived.**
+> Developed for the Programming Languages course at the University of Milano-Bicocca. Preserved as an example of declarative parsing and logic programming in SWI-Prolog.
+
